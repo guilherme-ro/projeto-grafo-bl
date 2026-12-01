@@ -32,7 +32,7 @@ RedeSocialBlazor/
 │   ├── App.razor                # Documento HTML raiz, Tailwind CSS e modo InteractiveServer
 │   └── Routes.razor             # Configuração de roteamento dos componentes Blazor
 ├── Program.cs                   # Configuração do pipeline ASP.NET Core, SignalR e DI
-└── RedeSocialBlazor.csproj      # Arquivo de projeto e dependências do .NET 8
+└── projeto_grafos_bl.csproj      # Arquivo de projeto e dependências do .NET 8
 ```
 
 ---

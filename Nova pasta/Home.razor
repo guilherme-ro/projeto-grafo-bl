@@ -1,0 +1,536 @@
+﻿@page "/"
+@using System.Globalization
+@using projeto_grafos_bl.Services
+@inject NetworkGraphService GraphService
+
+<div class="min-h-screen flex flex-col">
+
+    <!-- Cabeçalho -->
+    <header class="bg-white border-b border-slate-200 px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-sm">
+        <div>
+            <div class="flex items-center gap-2.5">
+                <h1 class="text-xl font-bold text-[#0A2540] tracking-tight">Rede Social & Conexões (Blazor C#)</h1>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-900">
+                    <span class="w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span>
+                    Interactive Server (SignalR)
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+                100% C# reativo: manipulação do grafo, BFS, recomendações e arraste de nós direto no componente Razor!
+            </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button @onclick="ClearHighlight"
+                    class="text-xs font-medium px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                Limpar Destaque BFS
+            </button>
+        </div>
+    </header>
+
+    <!-- Container Principal -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- Painel Lateral de Controles C# -->
+        <aside class="w-full lg:w-80 xl:w-96 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-5 flex flex-col gap-4 overflow-y-auto">
+
+            <!-- Mensagem de Feedback -->
+            @if (!string.IsNullOrEmpty(_statusMessage))
+            {
+                var alertClasses = _isError
+                    ? "bg-red-50 text-red-900 border-red-300"
+                    : "bg-emerald-50 text-emerald-900 border-emerald-300";
+
+                <div class="p-3 rounded-lg text-xs font-medium border @alertClasses">
+                    @_statusMessage
+                </div>
+            }
+
+            <!-- 1. Adicionar Vértice -->
+            <section class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-[#0A2540]">1. Novo Usuário (Vértice)</h2>
+                    <span class="text-[10px] font-mono bg-slate-200 text-[#0A2540] px-1.5 py-0.5 rounded">AddVertex()</span>
+                </div>
+                <div class="flex gap-2">
+                    <input @bind="_newVertexName"
+                           @bind:event="oninput"
+                           @onkeydown="HandleKeyDown"
+                           placeholder="Ex: Fernanda, Lucas..."
+                           maxlength="14"
+                           class="flex-1 px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0A2540]" />
+                    <button @onclick="AddVertex"
+                            class="px-4 py-2 text-sm font-semibold bg-[#0A2540] text-white rounded-lg hover:bg-[#133b63] transition cursor-pointer">
+                        Criar
+                    </button>
+                </div>
+            </section>
+
+            <!-- 2. Conectar Usuários / Aresta -->
+            <section class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-[#0A2540]">2. Criar Conexão (Aresta)</h2>
+                    <span class="text-[10px] font-mono bg-slate-200 text-[#0A2540] px-1.5 py-0.5 rounded">AddEdge()</span>
+                </div>
+                <div class="flex flex-col gap-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Usuário A</label>
+                            <select @bind="_edgeFrom" class="w-full px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0A2540]">
+                                @foreach (var v in SortedVertices)
+                                {
+                                    <option value="@v">@v</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Usuário B</label>
+                            <select @bind="_edgeTo" class="w-full px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0A2540]">
+                                @foreach (var v in SortedVertices)
+                                {
+                                    <option value="@v">@v</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <button @onclick="AddEdge"
+                            class="w-full py-2 text-sm font-semibold bg-[#0A2540] text-white rounded-lg hover:bg-[#133b63] transition cursor-pointer">
+                        Conectar Usuários
+                    </button>
+                </div>
+            </section>
+
+            <!-- 3. Menor Caminho / BFS -->
+            <section class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-[#0A2540]">3. Menor Caminho (BFS)</h2>
+                    <span class="text-[10px] font-mono bg-slate-200 text-[#0A2540] px-1.5 py-0.5 rounded">FindShortestPath()</span>
+                </div>
+                <div class="flex flex-col gap-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">De</label>
+                            <select @bind="_pathFrom" class="w-full px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0A2540]">
+                                @foreach (var v in SortedVertices)
+                                {
+                                    <option value="@v">@v</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Para</label>
+                            <select @bind="_pathTo" class="w-full px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0A2540]">
+                                @foreach (var v in SortedVertices)
+                                {
+                                    <option value="@v">@v</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <button @onclick="CalculateShortestPath"
+                            class="w-full py-2 text-sm font-semibold bg-[#0A2540] text-white rounded-lg hover:bg-[#133b63] transition cursor-pointer">
+                        Calcular Caminho (BFS)
+                    </button>
+                </div>
+
+                @if (_shortestPath.Count > 0)
+                {
+                    <div class="mt-3 p-3 bg-white border border-[#0A2540]/30 rounded-lg text-xs">
+                        <p class="font-semibold text-[#0A2540] mb-1">Trajeto Encontrado:</p>
+                        <p class="font-mono text-sm font-bold text-[#0A2540]">
+                            @string.Join(" → ", _shortestPath)
+                        </p>
+                        <p class="text-slate-500 mt-1">
+                            Graus de separação: @(_shortestPath.Count - 1)
+                        </p>
+                    </div>
+                }
+            </section>
+
+            <!-- 4. Sistema de Recomendações (Amigos de 2º Grau) -->
+            <section class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-[#0A2540]">4. Recomendações (2º Grau)</h2>
+                    <span class="text-[10px] font-mono bg-slate-200 text-[#0A2540] px-1.5 py-0.5 rounded">Recommend()</span>
+                </div>
+                <div class="flex gap-2">
+                    <select @bind="_recommendUser" class="flex-1 px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0A2540]">
+                        @foreach (var v in SortedVertices)
+                        {
+                            <option value="@v">@v</option>
+                        }
+                    </select>
+                    <button @onclick="LoadRecommendations"
+                            class="px-3 py-2 text-sm font-semibold bg-[#0A2540] text-white rounded-lg hover:bg-[#133b63] transition cursor-pointer">
+                        Sugerir
+                    </button>
+                </div>
+                @if (_recommendations != null)
+                {
+                    <div class="mt-2.5 text-xs text-[#0A2540]">
+                        @if (_recommendations.Count == 0)
+                        {
+                            <p class="text-slate-500 italic">Nenhuma sugestão nova para @_recommendUser.</p>
+                        }
+                        else
+                        {
+                            <p class="font-medium">Pessoas que <strong>@_recommendUser</strong> talvez conheça:</p>
+                            <p class="font-mono font-bold mt-0.5">@string.Join(", ", _recommendations)</p>
+                        }
+                    </div>
+                }
+            </section>
+
+            <!-- 5. Remover Vértice -->
+            <section class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                <div class="flex items-center justify-between mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-[#0A2540]">5. Remover Usuário</h2>
+                    <span class="text-[10px] font-mono bg-slate-200 text-[#0A2540] px-1.5 py-0.5 rounded">RemoveVertex()</span>
+                </div>
+                <div class="flex gap-2">
+                    <select @bind="_vertexToRemove" class="flex-1 px-2.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#0A2540]">
+                        @foreach (var v in SortedVertices)
+                        {
+                            <option value="@v">@v</option>
+                        }
+                    </select>
+                    <button @onclick="RemoveVertex"
+                            class="px-4 py-2 text-sm font-semibold border border-[#0A2540] text-[#0A2540] bg-white rounded-lg hover:bg-red-50 hover:border-red-700 hover:text-red-700 transition cursor-pointer">
+                        Remover
+                    </button>
+                </div>
+            </section>
+
+            <!-- Lista de Adjacência em Tempo Real -->
+            <section class="p-3.5 rounded-xl border border-slate-200 bg-[#0A2540] text-white text-xs">
+                <p class="font-semibold text-slate-300 mb-2">Lista de Adjacência (C# Dictionary):</p>
+                <ul class="space-y-1 font-mono text-[11px]">
+                    @foreach (var item in _adjacencyList.OrderBy(k => k.Key))
+                    {
+                        <li>
+                            <span class="text-sky-300 font-bold">@item.Key</span>:
+                            <span class="text-slate-200">[@string.Join(", ", item.Value)]</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+        </aside>
+
+        <!-- Área Principal: Renderização SVG 100% controlada pelo Blazor C# -->
+        <section class="flex-1 bg-[#FFFFFF] relative flex flex-col min-h-[520px]">
+            <div class="absolute top-4 left-4 z-10 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-lg px-3 py-2 text-xs text-[#0A2540] shadow-sm pointer-events-none">
+                <p class="font-semibold">Visualização do Grafo (SVG Blazor)</p>
+                <p class="text-slate-600">Clique e arraste qualquer círculo azul escuro para mover.</p>
+            </div>
+
+            @{
+                var uniqueEdges = ExtractUniqueEdges();
+            }
+
+            <div class="absolute bottom-4 right-4 z-10 bg-white/90 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium text-[#0A2540] shadow-sm pointer-events-none">
+                <span>Vértices: @_adjacencyList.Count | Arestas: @uniqueEdges.Count</span>
+            </div>
+
+            <!-- SVG com Fundo Branco (#FFFFFF) -->
+            <svg viewBox="0 0 800 600"
+                 class="w-full h-full flex-1 bg-[#FFFFFF]"
+                 @onpointermove="OnSvgPointerMove"
+                 @onpointerup="OnSvgPointerUp">
+
+                <!-- 1. Camada de Arestas (Azul Escuro #0A2540) -->
+                @foreach (var edge in uniqueEdges)
+                {
+                    if (_positions.TryGetValue(edge.From, out var p1) && _positions.TryGetValue(edge.To, out var p2))
+                    {
+                        bool active = IsEdgeHighlighted(edge.From, edge.To);
+                        string strokeColor = active ? "#0284C7" : "#0A2540";
+                        string strokeWidth = active ? "4.5" : "2.2";
+
+                        <line x1="@Fmt(p1.X)"
+                              y1="@Fmt(p1.Y)"
+                              x2="@Fmt(p2.X)"
+                              y2="@Fmt(p2.Y)"
+                              stroke="@strokeColor"
+                              stroke-width="@strokeWidth"
+                              stroke-linecap="round" />
+                    }
+                }
+
+                <!-- 2. Camada de Vértices (Círculo azul escuro, fundo branco, texto azul escuro) -->
+                @foreach (var vertex in SortedVertices)
+                {
+                    if (_positions.TryGetValue(vertex, out var pos))
+                    {
+                        bool active = _shortestPath.Contains(vertex);
+                        string strokeColor = active ? "#0284C7" : "#0A2540";
+                        string strokeWidth = active ? "4" : "3";
+                        string fontSize = vertex.Length > 6 ? "10px" : "12px";
+
+                        <g class="node-group"
+                           transform="translate(@Fmt(pos.X), @Fmt(pos.Y))"
+                           @onpointerdown="@((e) => OnNodePointerDown(vertex, e))"
+                           @onpointerdown:stopPropagation="true">
+
+                            <circle r="@NodeRadius"
+                                    fill="#FFFFFF"
+                                    stroke="@strokeColor"
+                                    stroke-width="@strokeWidth" />
+
+                            <text text-anchor="middle"
+                                  dominant-baseline="central"
+                                  fill="@strokeColor"
+                                  font-size="@fontSize"
+                                  font-weight="700">
+                                @vertex
+                            </text>
+                        </g>
+                    }
+                }
+            </svg>
+        </section>
+
+    </main>
+</div>
+
+@code {
+    // Registro auxiliar para armazenar coordenadas (X, Y) de cada vértice
+    private record NodePosition(double X, double Y);
+    private record EdgeItem(string From, string To);
+
+    private const double NodeRadius = 28;
+    private Dictionary<string, List<string>> _adjacencyList = new();
+    private readonly Dictionary<string, NodePosition> _positions = new();
+    private List<string> _shortestPath = new();
+    private List<string>? _recommendations;
+
+    // Campos vinculados aos inputs/selects da tela
+    private string _newVertexName = string.Empty;
+    private string _edgeFrom = string.Empty;
+    private string _edgeTo = string.Empty;
+    private string _pathFrom = string.Empty;
+    private string _pathTo = string.Empty;
+    private string _recommendUser = string.Empty;
+    private string _vertexToRemove = string.Empty;
+
+    private string? _statusMessage;
+    private bool _isError;
+
+    // Controle de arraste (Drag & Drop) em C#
+    private string? _draggedNode;
+    private double _dragOffsetX;
+    private double _dragOffsetY;
+
+    private List<string> SortedVertices => _adjacencyList.Keys.OrderBy(k => k).ToList();
+
+    protected override void OnInitialized()
+    {
+        RefreshGraphState();
+    }
+
+    private void RefreshGraphState()
+    {
+        _adjacencyList = GraphService.GetFullGraph();
+        var vertices = SortedVertices;
+
+        // Remove posições de vértices excluídos
+        var toRemove = _positions.Keys.Where(k => !vertices.Contains(k)).ToList();
+        foreach (var key in toRemove)
+        {
+            _positions.Remove(key);
+        }
+
+        // Distribui novos vértices em círculo ao redor do centro (400, 300) do viewBox 800x600
+        double cx = 400;
+        double cy = 300;
+        double radius = 190;
+
+        for (int i = 0; i < vertices.Count; i++)
+        {
+            string v = vertices[i];
+            if (!_positions.ContainsKey(v))
+            {
+                double angle = (2 * Math.PI * i) / Math.Max(vertices.Count, 1) - Math.PI / 2;
+                _positions[v] = new NodePosition(
+                    cx + radius * Math.Cos(angle),
+                    cy + radius * Math.Sin(angle)
+                );
+            }
+        }
+
+        // Garante valores padrão válidos nos <select>
+        if (vertices.Count > 0)
+        {
+            if (!vertices.Contains(_edgeFrom)) _edgeFrom = vertices[0];
+            if (!vertices.Contains(_edgeTo)) _edgeTo = vertices.Count > 1 ? vertices[1] : vertices[0];
+            if (!vertices.Contains(_pathFrom)) _pathFrom = vertices[0];
+            if (!vertices.Contains(_pathTo)) _pathTo = vertices.Count > 1 ? vertices[1] : vertices[0];
+            if (!vertices.Contains(_recommendUser)) _recommendUser = vertices[0];
+            if (!vertices.Contains(_vertexToRemove)) _vertexToRemove = vertices[0];
+        }
+    }
+
+    private void HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            AddVertex();
+        }
+    }
+
+    private void AddVertex()
+    {
+        if (string.IsNullOrWhiteSpace(_newVertexName))
+        {
+            SetStatus("Informe o nome do usuário.", true);
+            return;
+        }
+
+        string name = _newVertexName.Trim();
+        if (!GraphService.AddUser(name))
+        {
+            SetStatus($"O usuário '{name}' já existe no grafo.", true);
+            return;
+        }
+
+        _newVertexName = string.Empty;
+        _shortestPath.Clear();
+        RefreshGraphState();
+        SetStatus($"Usuário '{name}' adicionado com sucesso!", false);
+    }
+
+    private void AddEdge()
+    {
+        if (string.IsNullOrWhiteSpace(_edgeFrom) || string.IsNullOrWhiteSpace(_edgeTo))
+            return;
+
+        if (_edgeFrom == _edgeTo)
+        {
+            SetStatus("Não é permitido conectar um usuário a ele mesmo.", true);
+            return;
+        }
+
+        GraphService.ConnectUsers(_edgeFrom, _edgeTo);
+        _shortestPath.Clear();
+        RefreshGraphState();
+        SetStatus($"Conexão criada entre '{_edgeFrom}' e '{_edgeTo}'!", false);
+    }
+
+    private void CalculateShortestPath()
+    {
+        if (string.IsNullOrWhiteSpace(_pathFrom) || string.IsNullOrWhiteSpace(_pathTo))
+            return;
+
+        var path = GraphService.GetShortestPath(_pathFrom, _pathTo);
+        if (path == null)
+        {
+            _shortestPath.Clear();
+            SetStatus($"Não existe caminho conectado entre '{_pathFrom}' e '{_pathTo}'.", true);
+        }
+        else
+        {
+            _shortestPath = path;
+            SetStatus($"Menor caminho encontrado ({path.Count - 1} graus de separação)!", false);
+        }
+    }
+
+    private void LoadRecommendations()
+    {
+        if (string.IsNullOrWhiteSpace(_recommendUser))
+            return;
+
+        _recommendations = GraphService.GetRecommendations(_recommendUser);
+    }
+
+    private void RemoveVertex()
+    {
+        if (string.IsNullOrWhiteSpace(_vertexToRemove))
+            return;
+
+        string target = _vertexToRemove;
+        if (GraphService.RemoveUser(target))
+        {
+            _shortestPath.Clear();
+            _recommendations = null;
+            RefreshGraphState();
+            SetStatus($"Usuário '{target}' e suas conexões foram removidos.", false);
+        }
+    }
+
+    private void ClearHighlight()
+    {
+        _shortestPath.Clear();
+        _statusMessage = null;
+    }
+
+    private void SetStatus(string msg, bool error)
+    {
+        _statusMessage = msg;
+        _isError = error;
+    }
+
+    private List<EdgeItem> ExtractUniqueEdges()
+    {
+        var list = new List<EdgeItem>();
+        var seen = new HashSet<string>();
+
+        foreach (var (vertex, neighbors) in _adjacencyList)
+        {
+            foreach (var neighbor in neighbors)
+            {
+                string key = string.CompareOrdinal(vertex, neighbor) < 0
+                    ? $"{vertex}::{neighbor}"
+                    : $"{neighbor}::{vertex}";
+
+                if (seen.Add(key))
+                {
+                    list.Add(new EdgeItem(vertex, neighbor));
+                }
+            }
+        }
+        return list;
+    }
+
+    private bool IsEdgeHighlighted(string u, string v)
+    {
+        for (int i = 0; i < _shortestPath.Count - 1; i++)
+        {
+            if ((_shortestPath[i] == u && _shortestPath[i + 1] == v) ||
+                (_shortestPath[i] == v && _shortestPath[i + 1] == u))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ========================================================================
+    // EVENTOS DE ARRASTE DOS NÓS DO GRAFO EM C#
+    // ========================================================================
+    private void OnNodePointerDown(string vertex, PointerEventArgs e)
+    {
+        if (_positions.TryGetValue(vertex, out var pos))
+        {
+            _draggedNode = vertex;
+            _dragOffsetX = e.OffsetX - pos.X;
+            _dragOffsetY = e.OffsetY - pos.Y;
+        }
+    }
+
+    private void OnSvgPointerMove(PointerEventArgs e)
+    {
+        if (_draggedNode == null) return;
+
+        double newX = Math.Clamp(e.OffsetX - _dragOffsetX, NodeRadius + 5, 800 - NodeRadius - 5);
+        double newY = Math.Clamp(e.OffsetY - _dragOffsetY, NodeRadius + 5, 600 - NodeRadius - 5);
+        _positions[_draggedNode] = new NodePosition(newX, newY);
+    }
+
+    private void OnSvgPointerUp(PointerEventArgs e)
+    {
+        _draggedNode = null;
+    }
+
+    // Formata números decimais com ponto (.) para atributos SVG
+    private static string Fmt(double value) => value.ToString("F1", CultureInfo.InvariantCulture);
+}

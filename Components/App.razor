@@ -1,0 +1,37 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>Rede Social & Conexões - Blazor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        svg {
+            user-select: none;
+            touch-action: none;
+        }
+
+        .node-group {
+            cursor: grab;
+        }
+
+            .node-group:active {
+                cursor: grabbing;
+            }
+    </style>
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+
+<body class="bg-slate-50 text-[#0A2540]">
+    <Routes @rendermode="InteractiveServer" />
+    <script src="_framework/blazor.web.js"></script>
+</body>
+
+</html>

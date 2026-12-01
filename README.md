@@ -21,7 +21,7 @@ A aplicação simula uma rede social onde os usuários são representados como *
 O projeto segue a estrutura padrão do **Blazor Web App (.NET 8)**, separando a estrutura de dados pura, o gerenciamento de estado em memória e os componentes Razor interativos:
 
 ```text
-RedeSocialBlazor/
+projeto_grafos_bl/
 ├── Structures/
 │   └── Graph.cs                 # Implementação genérica da estrutura de dados Grafo<T>
 ├── Services/

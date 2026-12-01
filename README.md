@@ -61,7 +61,7 @@ projeto_grafos_bl/
 
 ```bash
 git clone <URL_DO_SEU_REPOSITORIO>
-cd RedeSocialBlazor
+cd projeto_grafos_bl
 ```
 
 ### 2. Restaurar dependências e compilar o código
